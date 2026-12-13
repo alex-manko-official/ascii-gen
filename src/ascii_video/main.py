@@ -3,7 +3,7 @@ from string import printable, ascii_letters
 import numpy as np
 
 
-font = ImageFont.truetype(font="src/ascii_video/Consolas-Regular.ttf", size=13)
+font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=13)
 
 chars_to_analyze = list("@#%&*+=-:k")
 # chars_to_analyze = list(set(printable) - set(ascii_letters) - set(list("0123456789")))
@@ -32,7 +32,7 @@ def main():
     bright = calculate_brightness()
     scaled_bright = {k: v/max(bright.values())*100 for k, v in bright.items()}
 
-    image = Image.open("C:/Users/alexm/Downloads/test.jpg").convert(mode="L")
+    image = Image.open("assets/images/test.jpg").convert(mode="L")
     image_size = image.size
     size = (100, int(image_size[1]/(image_size[0]/100)))
     image = image.resize(size=size)
