@@ -3,13 +3,12 @@ from string import printable, ascii_letters
 import numpy as np
 
 
-font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=10)
+font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=3)
 
 chars_to_analyze = list("@#%&*+=-:k")
 # chars_to_analyze = list(set(printable) - set(ascii_letters) - set(list("0123456789")))
 
-ASCII_LEN = 200
-CELL_SIZE = 20
+ASCII_LEN = 500
 
 IMAGE_PATH = "assets/images/cat.jpg"
 
@@ -22,9 +21,9 @@ def calculate_brightness():
         height = bbox[3] - bbox[1]
         print(char, width, height)
 
-        image = Image.new(mode="RGB", size=(26, 26))
+        image = Image.new(mode="RGB", size=(26, 26), color=(255, 255, 255))
         d1 = ImageDraw.Draw(image)
-        d1.text((0, 0), text=char, fill=(255, 255, 255), font=font)
+        d1.text((0, 0), text=char, fill=(0, 0, 0), font=font)
 
         pixels = Image.Image.get_flattened_data(image)
         brightness = sum([pixel[0]/255 for pixel in pixels])/len(pixels)
@@ -57,6 +56,8 @@ def main():
     scaled_bright = {k: min(pixels) + ((v - min(bright.values())) * (max(pixels) - min(pixels))) / (max(bright.values()) - min(bright.values())) for k, v in bright.items()}
 
     print(scaled_bright)
+
+    cell_size = 
 
     for i in range(matrix.shape[0]):
         line = ""
