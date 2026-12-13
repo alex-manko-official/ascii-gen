@@ -3,10 +3,15 @@ from string import printable, ascii_letters
 import numpy as np
 
 
-font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=13)
+font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=10)
 
 chars_to_analyze = list("@#%&*+=-:k")
 # chars_to_analyze = list(set(printable) - set(ascii_letters) - set(list("0123456789")))
+
+ASCII_LEN = 200
+CELL_SIZE = 20
+
+IMAGE_PATH = "assets/images/cat.jpg"
 
 def calculate_brightness():
     bright = {}
@@ -24,41 +29,46 @@ def calculate_brightness():
         pixels = Image.Image.get_flattened_data(image)
         brightness = sum([pixel[0]/255 for pixel in pixels])/len(pixels)
 
-        bright[char] = round(brightness, 3)
+        bright[char] = brightness
     
     return dict(sorted(bright.items(), key=lambda x: x[1], reverse=True))
 
 def main():
+    bbox = font.getbbox(chars_to_analyze[0])
+    width = bbox[2] - bbox[0]
+
     bright = calculate_brightness()
-    scaled_bright = {k: v/max(bright.values())*100 for k, v in bright.items()}
 
-    image = Image.open("assets/images/test.jpg").convert(mode="L")
-    image_size = image.size
-    size = (100, int(image_size[1]/(image_size[0]/100)))
-    image = image.resize(size=size)
-    #image.show()
+    original_image = Image.open(IMAGE_PATH)
+    grayscaled_image = original_image.convert(mode="L")
+    size = original_image.size
+    ascii_size = (ASCII_LEN, size[1]//(size[0]//ASCII_LEN))
+    scaled_image = grayscaled_image.resize(size=ascii_size)
+    # scaled_image.show()
 
-    ascii_image = Image.new(mode="L", size=image_size, color=255)
+    ascii_image = Image.new(mode="L", size=(size[0], size[1]), color=255)
     d1 = ImageDraw.Draw(ascii_image)
 
-    pixels = image.get_flattened_data()
+    pixels = scaled_image.get_flattened_data()
 
-    matrix = np.array(pixels).reshape(100, 100)
 
-    x = 100/max(pixels)
-    scaled_relative_bright = {k: v/x for k, v in scaled_bright.items()}
+    matrix = np.array(pixels).reshape(size[1]//(size[0]//ASCII_LEN), ASCII_LEN)
 
-    for i in range(size[1]):
+    scaled_bright = {k: min(pixels) + ((v - min(bright.values())) * (max(pixels) - min(pixels))) / (max(bright.values()) - min(bright.values())) for k, v in bright.items()}
+
+    print(scaled_bright)
+
+    for i in range(matrix.shape[0]):
         line = ""
-        for j in range(size[0]):
+        for j in range(matrix.shape[1]):
             pixel_brightness = matrix[i][j]
-            relative_bright = {k: abs(pixel_brightness - v) for k, v in scaled_relative_bright.items()}
+            relative_bright = {k: abs(pixel_brightness - v) for k, v in scaled_bright.items()}
             most_suitable_char = min(relative_bright.items(), key=lambda x: x[1])[0]
             line += most_suitable_char
-        d1.text((0, 8*i), text=line, color=0, font=font)
-    ascii_image.show()
+        d1.text((0, width*i), text=line, color=0, font=font)
 
-    
+    ascii_image.save(f"result/{IMAGE_PATH.split("/")[-1].split(".")[0]}.png")
+    # ascii_image.show()    
 
 if __name__ == "__main__":
     main()
