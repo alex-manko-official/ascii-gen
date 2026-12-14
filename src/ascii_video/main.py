@@ -7,6 +7,8 @@ font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=10)
 chars_to_analyze = list("@#%&*+=-:k")
 # chars_to_analyze = list(set(printable) - set(ascii_letters) - set(list("0123456789")))
 
+# Test from remote pc
+
 ASCII_LEN = 150
 
 IMAGE_PATH = "assets/images/cat.jpg"
