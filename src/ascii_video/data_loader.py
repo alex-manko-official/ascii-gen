@@ -7,7 +7,7 @@ def load_coco(**kwargs):
     data_dir = "data/raw/"
     file = "ms-coco.parquet"
 
-    rows_number = kwargs.get("rows_number", 100)
+    rows_number = kwargs.get("rows_number", 1000)
 
     if Path(data_dir + file).exists():
         return load_dataset("parquet", data_files="data/raw/ms-coco.parquet")
