@@ -29,6 +29,10 @@ class TextMLP(nn.Module):
     def __init__(self, input_dim, width, height, chars):
         super().__init__()
 
+        self.width = width
+        self.height = height
+        self.chars = chars
+
         output_dim = width * height * chars
 
         self.layers = nn.Sequential(
@@ -43,8 +47,25 @@ class TextMLP(nn.Module):
             nn.Linear(4096, output_dim),
         )
 
+        self.softmax = nn.Softmax()
+
     def forward(self, x):
-        self.layers(x)
+        y = self.layers(x)
+        y.reshape(-1, self.width, self.height, self.chars)
+        return self.softmax(y, dim=3)
+from torch.nn import CrossEntropyLoss
+
+def train(model, X, y, lr, epochs):
+    optimizer = torch.optim.adam(model.parameters, lr=lr)
+
+
+    for epoch in range(epochs):
+        optimizer.zero_grad()
+
+        y_pred = model.forward(X)
+
+        loss = CrossEntropyLoss()
+
 
 def output_to_img(vector, width, height, chars_dict):
     vector.reshape(width * height, -1)
