@@ -2,13 +2,12 @@ from PIL import Image, ImageDraw, ImageFont
 from string import printable, ascii_letters
 import numpy as np
 
-
-font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=3)
+font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=10)
 
 chars_to_analyze = list("@#%&*+=-:k")
 # chars_to_analyze = list(set(printable) - set(ascii_letters) - set(list("0123456789")))
 
-ASCII_LEN = 500
+ASCII_LEN = 150
 
 IMAGE_PATH = "assets/images/cat.jpg"
 
@@ -57,7 +56,7 @@ def main():
 
     print(scaled_bright)
 
-    cell_size = 
+    # cell_size = 
 
     for i in range(matrix.shape[0]):
         line = ""
