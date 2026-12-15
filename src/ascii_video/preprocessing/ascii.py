@@ -9,7 +9,6 @@ chars_to_analyze = list("@#%&*+=-:k")
 
 ASCII_LEN = 128
 CELL_SIZE = 12
-IMAGE_PATH = "assets/images/cat.jpg"
 
 def calculate_brightness():
     bright = {}
@@ -50,17 +49,18 @@ def image_to_ascii(image):
         text.append(line)
     return text
 
-def save_as_image(text):
-    ascii_image = Image.new(mode="L", size=(CELL_SIZE*128, CELL_SIZE*96), color=255)
+def save_as_image(text, x, y, **kwargs):
+    path = kwargs.get("path", "result/test.png")
+    ascii_image = Image.new(mode="L", size=(CELL_SIZE*x, CELL_SIZE*y), color=255)
     d1 = ImageDraw.Draw(ascii_image)
     for i in range(len(text)):
         line = text[i]
         for j in range(len(line)):
             char = line[j]
             d1.text(xy=(CELL_SIZE*j, CELL_SIZE*i), text=char, color=0, fonr=font)
-    ascii_image.save("result/test.png")
+    ascii_image.save(path)
 
 if __name__ == "__main__":
     image = Image.open("assets/images/cat.jpg")
     text = image_to_ascii(image)
-    save_as_image(text)
+    save_as_image(text, 800, 800)
