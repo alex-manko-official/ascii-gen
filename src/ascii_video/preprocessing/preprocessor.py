@@ -1,8 +1,10 @@
 from src.ascii_video.data_loader import load_coco
 from datasets import Dataset, load_dataset
 from src.ascii_video.preprocessing.ascii import image_to_ascii, save_as_image
+import io
+from PIL import Image
 
-raw_dataset = load_coco()["train"]
+raw_dataset = load_coco()
 processed_dataset_dict = {
     "description": [],
     "ascii": [],
@@ -10,7 +12,8 @@ processed_dataset_dict = {
 }
 
 for row in raw_dataset:
-    image = row["image"]
+    image_bytes = row["image"]
+    image = Image.open(io.BytesIO(image_bytes))
     if image.size == (640, 480):
         image = image.resize((64, 48))
         description = row["sentences"]["raw"]
