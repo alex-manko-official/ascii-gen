@@ -1,6 +1,6 @@
-from ascii_video.loader.data_loader import load_coco
+from ascii_gen.loader.data_loader import load_coco
 from datasets import Dataset, load_dataset
-from src.ascii_video.preprocessing.ascii import image_to_ascii
+from src.ascii_gen.preprocessing.ascii import image_to_ascii
 import io
 from PIL import Image
 
