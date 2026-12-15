@@ -1,6 +1,7 @@
 from PIL import Image, ImageDraw, ImageFont
 from string import printable, ascii_letters
 import numpy as np
+import io
 
 font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=15)
 
@@ -14,10 +15,6 @@ def calculate_brightness():
     bright = {}
 
     for char in chars_to_analyze:
-        bbox = font.getbbox(char)
-        width = bbox[2] - bbox[0]
-        height = bbox[3] - bbox[1]
-
         image = Image.new(mode="RGB", size=(26, 26), color=(255, 255, 255))
         d1 = ImageDraw.Draw(image)
         d1.text((0, 0), text=char, fill=(0, 0, 0), font=font)
@@ -34,11 +31,11 @@ def image_to_ascii(image):
 
     original_image = image
     grayscaled_image = original_image.convert(mode="L")
-    size = original_image.size
+    size = grayscaled_image.size
 
     pixels = grayscaled_image.get_flattened_data()
 
-    matrix = np.array(pixels).reshape(CELL_SIZE*ASCII_LEN, CELL_SIZE*ASCII_LEN)
+    matrix = np.array(pixels).reshape(size[1], size[0])
 
     scaled_bright = {k: min(pixels) + ((v - min(bright.values())) * (max(pixels) - min(pixels))) / (max(bright.values()) - min(bright.values())) for k, v in bright.items()}
 
@@ -54,7 +51,7 @@ def image_to_ascii(image):
     return text
 
 def save_as_image(text):
-    ascii_image = Image.new(mode="L", size=(CELL_SIZE*ASCII_LEN, CELL_SIZE*ASCII_LEN), color=255)
+    ascii_image = Image.new(mode="L", size=(CELL_SIZE*128, CELL_SIZE*96), color=255)
     d1 = ImageDraw.Draw(ascii_image)
     for i in range(len(text)):
         line = text[i]
