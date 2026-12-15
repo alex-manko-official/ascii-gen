@@ -1,7 +1,6 @@
 from PIL import Image, ImageDraw, ImageFont
 from string import printable, ascii_letters
 import numpy as np
-import io
 
 font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=15)
 
