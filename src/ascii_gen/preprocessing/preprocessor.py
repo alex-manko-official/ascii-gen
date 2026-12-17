@@ -3,7 +3,6 @@ from datasets import Dataset, load_dataset
 from src.ascii_gen.preprocessing.ascii import image_to_ascii
 import io
 from PIL import Image
-
 from ascii_gen.config import WIDTH, HEIGHT
 
 raw_dataset = load_coco()
@@ -17,11 +16,12 @@ for row in raw_dataset:
     image_bytes = row["image"]
     image = Image.open(io.BytesIO(image_bytes))
     if image.size == (640, 480):
-        image = image.resize((WIDTH, HEIGHT))
+        image = image.resize((128, 96))
+        ascii_image = image_to_ascii(image)
         description = row["sentences"]["raw"]
         processed_dataset_dict["description"].append(description)
-        processed_dataset_dict["ascii"].append(image_to_ascii(image))
-        processed_dataset_dict["ascii_flattened"].append([char for line in description for char in line])
+        processed_dataset_dict["ascii"].append(ascii_image)
+        processed_dataset_dict["ascii_flattened"].append([char for line in ascii_image for char in line])
 
 print(len(processed_dataset_dict["description"]))
 processed_dataset = Dataset.from_dict(processed_dataset_dict)
