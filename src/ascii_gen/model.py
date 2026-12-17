@@ -33,7 +33,7 @@ def import_data():
         normalize_embeddings=True,)
     print()
 
-    y = [chars_to_matrix(ascii[0]) for askii in data['ascii']]
+    y = [chars_to_matrix(ascii[0]) for ascii in data['ascii_flattened']]
 
     return X.clone(), torch.stack(y)
 
@@ -85,14 +85,14 @@ def train(model, X, y, lr, epochs, log=False):
 
         loss.backward()
 
-        optimizer.update_weights()
+        optimizer.step()
 
         if log:
             print(f'Epoch: {epoch}')
 
 # inputs matrix (width * height, len(chars_dict)) (expected output of MLP) and returns array of strings (lines of the image)
 def output_to_img(matrix, width, height, chars_dict):
-    chars = [chars_dict[i] for i in np.argmax(matrix, axis=1)]
+    chars = [chars_dict[i] for i in np.argmax(matrix.detach(), axis=-1).flatten()]
     lines = [''.join(chars[i * width: (i + 1) * width]) for i in range(height)]
 
     return lines
@@ -125,9 +125,9 @@ def random_img(width, height, chars_dict):
 def text2img(prompt, model):
     model.eval()
 
-    embeding = embeding_model(prompt)
+    embeding = torch.tensor(embeding_model.encode(prompt))
 
-    img = output_to_img(model.forward(embeding))
+    img = output_to_img(model.forward(embeding), WIDTH, HEIGHT, chars_to_analyze)
 
     return img
 
@@ -136,7 +136,7 @@ if __name__ == '__main__':
 
     model = TextMLP(EMBEDING_SIZE, WIDTH, HEIGHT, len(chars_to_analyze))
 
-    train(model, X, y, 0.01, 100)
+    train(model, X, y, 0.01, 10, log=True)
 
     while True:
         prompt = input()
