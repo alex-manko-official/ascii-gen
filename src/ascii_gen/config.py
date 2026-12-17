@@ -1,0 +1,1 @@
+chars_to_analyze = list("@#%&*+=-:k")

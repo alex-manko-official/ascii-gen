@@ -2,10 +2,10 @@ from PIL import Image, ImageDraw, ImageFont
 from string import printable, ascii_letters
 import numpy as np
 import io
+from ascii_gen.config import chars_to_analyze
 
 font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=15)
 
-chars_to_analyze = list("@#%&*+=-:k")
 
 ASCII_LEN = 128
 CELL_SIZE = 12
