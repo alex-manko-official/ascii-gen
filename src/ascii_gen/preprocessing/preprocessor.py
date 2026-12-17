@@ -4,6 +4,8 @@ from src.ascii_gen.preprocessing.ascii import image_to_ascii
 import io
 from PIL import Image
 
+from ascii_gen.config import WIDTH, HEIGHT
+
 raw_dataset = load_coco()
 processed_dataset_dict = {
     "description": [],
@@ -15,7 +17,7 @@ for row in raw_dataset:
     image_bytes = row["image"]
     image = Image.open(io.BytesIO(image_bytes))
     if image.size == (640, 480):
-        image = image.resize((128, 96))
+        image = image.resize((WIDTH, HEIGHT))
         description = row["sentences"]["raw"]
         processed_dataset_dict["description"].append(description)
         processed_dataset_dict["ascii"].append(image_to_ascii(image))
