@@ -13,7 +13,9 @@ dependencies = [
     "pandas>=3.1.2",
     "pillow>=13.0.0",
     "sentence-transformers>=6.3.0",
-    "torch>=2.15.0",
+    "torch==2.11.0+cu128",
+    "torchaudio==2.11.0+cu128",
+    "torchvision==0.26.0+cu128",
 ]
 
 [project.scripts]
@@ -22,3 +24,13 @@ ascii-video = "ascii_gen.main:main"
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
