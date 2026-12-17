@@ -31,11 +31,18 @@ def import_data():
     X = embeding_model.encode(data['description'],
         convert_to_tensor=True,
         normalize_embeddings=True,)
-    print()
 
-    y = [chars_to_matrix(ascii[0]) for ascii in data['ascii_flattened']]
+    X = X.clone()
 
-    return X.clone(), torch.stack(y)
+    y = [chars_to_matrix(ascii) for ascii in data['ascii_flattened']]
+    y = torch.stack(y)
+
+    X = X.to(device)
+    y = y.to(device)
+
+    print(f'Data imported, {X.shape[0]} objects in train')
+
+    return X, y
 
 # MLP architecture
 class TextMLP(nn.Module):
@@ -65,7 +72,8 @@ class TextMLP(nn.Module):
     def forward(self, x):
         y = self.layers(x)
         y = y.reshape(-1, self.width * self.height, self.chars)
-        return self.softmax(y)
+        y = self.softmax(y)
+        return y
 
 from torch.nn import CrossEntropyLoss
 
@@ -76,23 +84,25 @@ def train(model, X, y, lr, epochs, log=False):
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = CrossEntropyLoss()
 
-    for epoch in range(epochs):
+    for epoch in range(1, epochs + 1):
         optimizer.zero_grad()
 
-        y_pred = model.forward(X)
+        y_pred = model.forward(X).reshape(-1, WIDTH * HEIGHT * len(chars_to_analyze))
 
-        loss = loss_fn(y_pred, y)
+        loss = loss_fn(y_pred, y.float())
 
         loss.backward()
 
         optimizer.step()
 
         if log:
-            print(f'Epoch: {epoch}')
+            if epoch % (epochs // 10) == 0:
+                print(f'Epoch: {epoch}')
 
 # inputs matrix (width * height, len(chars_dict)) (expected output of MLP) and returns array of strings (lines of the image)
 def output_to_img(matrix, width, height, chars_dict):
-    chars = [chars_dict[i] for i in np.argmax(matrix.detach(), axis=-1).flatten()]
+    ids = torch.as_tensor(matrix).argmax(dim=-1).flatten().tolist()
+    chars = [chars_dict[i] for i in ids]
     lines = [''.join(chars[i * width: (i + 1) * width]) for i in range(height)]
 
     return lines
@@ -125,7 +135,10 @@ def random_img(width, height, chars_dict):
 def text2img(prompt, model):
     model.eval()
 
-    embeding = torch.tensor(embeding_model.encode(prompt))
+    embeding = torch.tensor(embeding_model.encode(prompt,
+                                                  convert_to_tensor=True,
+                                                  normalize_embeddings=True,
+                                                  device=device))
 
     img = output_to_img(model.forward(embeding), WIDTH, HEIGHT, chars_to_analyze)
 
@@ -134,9 +147,11 @@ def text2img(prompt, model):
 if __name__ == '__main__':
     X, y = import_data()
 
-    model = TextMLP(EMBEDING_SIZE, WIDTH, HEIGHT, len(chars_to_analyze))
+    model = TextMLP(EMBEDING_SIZE, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
 
-    train(model, X, y, 0.01, 10, log=True)
+    train(model, X, y, 0.01, 100, log=True)
+
+    print('Inference started, type your prompts')
 
     while True:
         prompt = input()
