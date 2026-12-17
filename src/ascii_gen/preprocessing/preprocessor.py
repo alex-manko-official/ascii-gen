@@ -16,10 +16,11 @@ for row in raw_dataset:
     image = Image.open(io.BytesIO(image_bytes))
     if image.size == (640, 480):
         image = image.resize((128, 96))
+        ascii_image = image_to_ascii(image)
         description = row["sentences"]["raw"]
         processed_dataset_dict["description"].append(description)
-        processed_dataset_dict["ascii"].append(image_to_ascii(image))
-        processed_dataset_dict["ascii_flattened"].append([char for line in description for char in line])
+        processed_dataset_dict["ascii"].append(ascii_image)
+        processed_dataset_dict["ascii_flattened"].append([char for line in ascii_image for char in line])
 
 print(len(processed_dataset_dict["description"]))
 processed_dataset = Dataset.from_dict(processed_dataset_dict)
