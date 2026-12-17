@@ -22,8 +22,13 @@ from datasets import Dataset, load_dataset
 
 #imports data from parquet and prepares it for training (uses one-hot encoding for each char in the ascii "image")
 def import_data():
-    data = load_dataset("parquet", data_files="data/processed/ms-coco-processed.parquet")
+    data = load_dataset("parquet", data_files="data/processed/ms-coco-processed.parquet")['train']
 
+    X = embeding_model.encode(data['description'],
+        convert_to_tensor=True,
+        normalize_embeddings=True,)
+
+    y = [chars_to_matrix(ascii[0]) for ascii in data['ascii']]
 #our MLP architecture
 class TextMLP(nn.Module):
     def __init__(self, input_dim, width, height, chars):
@@ -79,6 +84,10 @@ def output_to_img(matrix, width, height, chars_dict):
 
     return lines
 
+def chars_to_matrix(img):
+    pass
+    
+
 # function to test "output_to_img" by generating image from random matrix
 def random_img(width, height, chars_dict):
     img = np.random.rand(height * width, len(chars_dict))
@@ -92,4 +101,4 @@ def text2img(prompt):
 
     img = output_to_img()
 
-random_img(10, 10, '134jhk')
+import_data()
