@@ -4,7 +4,7 @@ from src.ascii_gen.preprocessing.ascii import image_to_ascii
 import io
 from PIL import Image
 
-raw_dataset = load_coco(rows_number=1000)
+raw_dataset = load_coco()
 processed_dataset_dict = {
     "description": [],
     "ascii": [],

@@ -14,6 +14,8 @@ def serialize_row(row):
 
 def load_coco(**kwargs):
     data_path = Path("data/raw/ms-coco.parquet")
+    data_path.parent.mkdir(parents=True, exist_ok=True)
+    
     if data_path.exists():
         return load_dataset("parquet", data_files=str(data_path), split="train")
 
@@ -23,8 +25,8 @@ def load_coco(**kwargs):
         split="train",
         streaming=True,
     )
-    rows_number = kwargs.get("rows_number", 100)
-    needed_data = dataset.take(rows_number)
+    rows_number = kwargs.get("rows_number") # default None
+    needed_data = dataset.take(rows_number) if rows_number is not None else dataset
 
     import pyarrow as pa
     import pyarrow.parquet as pq
