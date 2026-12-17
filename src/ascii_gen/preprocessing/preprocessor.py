@@ -3,6 +3,7 @@ from datasets import Dataset, load_dataset
 from src.ascii_gen.preprocessing.ascii import image_to_ascii
 import io
 from PIL import Image
+from ascii_gen.config import WIDTH, HEIGHT
 
 raw_dataset = load_coco()
 processed_dataset_dict = {
