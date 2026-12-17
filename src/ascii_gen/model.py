@@ -20,7 +20,7 @@ embeding_model = SentenceTransformer(
     "intfloat/multilingual-e5-small",
     device=device,)
 
-EMBEDING_SIZE = embeding_model.encode('hello world!').shape[0]
+EMBEDING_DIM = embeding_model.encode('hello world!').shape[0]
 
 from datasets import Dataset, load_dataset
 
@@ -69,11 +69,85 @@ class TextMLP(nn.Module):
 
         self.softmax = nn.Softmax(dim=-1)
 
-    def forward(self, x):
-        y = self.layers(x)
+    def forward(self, embedding):
+        y = self.layers(embedding)
         y = y.reshape(-1, self.width * self.height, self.chars)
         y = self.softmax(y)
         return y
+
+# one block that builds the ImprovementNN
+# takes image and embedding of a prompt, gets features from the image with CNN, processes embedding with an MLP and combines the results with an MLP 
+# then adds the predicted result to the image (residual connection) so the net only needs no predict difference
+
+class ImprovementBlock(nn.Module):
+    def __init__(self, input_dim, width, height, chars):
+        super().__init__()
+
+        self.width = width
+        self.height = height
+        self.chars = chars
+
+        output_dim = width * height * chars
+
+        # processing the image
+        self.conv_layers = nn.Sequential(
+            nn.Conv2d(padding=2, kernel_size=5, in_channels=chars, out_channels=chars),
+            nn.MaxPool2d(kernel_size=2),
+            nn.Conv2d(padding=1, kernel_size=3, in_channels=chars, out_channels=chars),
+            nn.MaxPool2d(kernel_size=2),
+            nn.Flatten()
+        )
+
+        # processing the embedding of a prompt
+        self.mlp_layers = nn.Sequential(
+            nn.Linear(input_dim, 512),
+            nn.ReLU(),
+            nn.Linear(512, 1024),
+            nn.ReLU(),
+            nn.Linear(1024, 2048),
+            nn.ReLU(),
+            nn.Linear(2048, 1024),
+            nn.ReLU(),
+            nn.Linear(1024, 512),
+            nn.ReLU(),
+        )
+
+        # combining the results
+        self.final_layers = nn.Sequential(
+            nn.Linear(512 + self.width  * self.height // 16 * chars, 2048),
+            nn.Linear(2048, 4096),
+            nn.Linear(4096, output_dim)
+        )
+
+    def forward(self, image_embedding):
+        image, embedding = image_embedding
+        X = torch.concatenate((self.conv_layers(image.permute(0, 3, 2, 1)), self.mlp_layers(embedding)), dim=1)
+
+        return image + self.final_layers(X).reshape_as(image), embedding # adding result to the image is a residual connection 
+        # returning embedding is a trick to easily stack blocks on after each other
+
+# experimental improvement architecture, consists from many improvement blocks
+# the idea is, that the model slightly steers an image to the prompt
+
+class ImprovementNN(nn.Module):
+    def __init__(self, input_dim, width, height, chars):
+        super().__init__()
+
+        self.width = width
+        self.height = height
+        self.chars = chars
+
+        # improvement blocks
+        self.layers = nn.Sequential(
+            *(ImprovementBlock(input_dim, width, height, chars) for _ in range(5)) 
+        )
+
+        self.softmax = nn.Softmax(dim=-1) # dim=-1 means the demention of chars for exmaple @ - 6, . - 4 -> softmax -> @ - 0.88, . - 0.12
+
+    def forward(self, embedding):
+        image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) # the idea is random starting position, like in diffusion
+
+        return self.softmax(self.layers((image, embedding))[0]) # [0] to get only image
 
 from torch.nn import CrossEntropyLoss
 
@@ -147,9 +221,9 @@ def text2img(prompt, model):
 if __name__ == '__main__':
     X, y = import_data()
 
-    model = TextMLP(EMBEDING_SIZE, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
+    model = ImprovementNN(EMBEDING_DIM, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
 
-    train(model, X, y, 0.01, 100, log=True)
+    train(model, X, y, 0.1, 500, log=True)
 
     print('Inference started, type your prompts')
 

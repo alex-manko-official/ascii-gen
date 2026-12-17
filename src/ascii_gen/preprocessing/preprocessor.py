@@ -5,12 +5,14 @@ import io
 from PIL import Image
 from ascii_gen.config import WIDTH, HEIGHT
 
-raw_dataset = load_coco(rows_number=100)
+raw_dataset = load_coco(rows_number=100000)
 processed_dataset_dict = {
     "description": [],
     "ascii": [],
     "ascii_flattened": []
 }
+
+print(len(raw_dataset))
 
 for row in raw_dataset:
     image_bytes = row["image"]
