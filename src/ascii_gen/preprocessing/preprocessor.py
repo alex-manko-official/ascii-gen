@@ -17,7 +17,7 @@ print(len(raw_dataset))
 for row in raw_dataset:
     image_bytes = row["image"]
     image = Image.open(io.BytesIO(image_bytes))
-    if image.size == (640, 480):
+    if image.size[0] % 640 == 0 and image.size[1] % 480 == 0:
         image = image.resize((WIDTH, HEIGHT))
         ascii_image = image_to_ascii(image)
         description = row["sentences"]["raw"]
