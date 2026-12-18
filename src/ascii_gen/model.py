@@ -1,6 +1,7 @@
 import torch
 import numpy as np
 from ascii_gen.config import WIDTH, HEIGHT
+from ascii_gen.preprocessing.ascii import save_as_image
 
 # device selection
 if torch.cuda.is_available():
@@ -245,12 +246,13 @@ if __name__ == '__main__':
 
     model = ImprovementNN(EMBEDING_DIM, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
 
-    train(model, X, y, 0.0001, 25, log=True)
+    train(model, X, y, 0.0001, 5, log=True)
 
     print('Inference started, type your prompts')
 
     while True:
         prompt = input()
 
-        [print(line) for line in text2img(prompt, model)]
+        ascii_matrix = [list(line) for line in text2img(prompt, model)]
+        save_as_image(ascii_matrix, WIDTH, HEIGHT, path=f"result/{prompt}.png") 
     

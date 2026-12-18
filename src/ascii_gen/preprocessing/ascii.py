@@ -1,11 +1,10 @@
 from PIL import Image, ImageDraw, ImageFont
 from string import printable, ascii_letters
 import numpy as np
-import io
 from ascii_gen.config import chars_to_analyze
+from pathlib import Path
 
 font = ImageFont.truetype(font="assets/fonts/Consolas-Regular.ttf", size=15)
-
 
 ASCII_LEN = 128
 CELL_SIZE = 12
@@ -50,7 +49,8 @@ def image_to_ascii(image):
     return text
 
 def save_as_image(text, x, y, **kwargs):
-    path = kwargs.get("path", "result/test.png")
+    path = Path(kwargs.get("path", "result/test.png"))
+    path.parent.mkdir(parents=True, exist_ok=True)
     ascii_image = Image.new(mode="L", size=(CELL_SIZE*x, CELL_SIZE*y), color=255)
     d1 = ImageDraw.Draw(ascii_image)
     for i in range(len(text)):
