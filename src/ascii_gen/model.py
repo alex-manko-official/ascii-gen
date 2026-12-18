@@ -37,8 +37,8 @@ def import_data():
     y = [chars_to_matrix(ascii) for ascii in data['ascii_flattened']]
     y = torch.stack(y)
 
-    X = X.to(device)
-    y = y.to(device)
+    X = X.cpu() # the dataset is on cpu for memory economy, it is beign transfered to GPU only by bathes in the training cycle
+    y = y.cpu()
 
     print(f'Data imported, {X.shape[0]} objects in train')
 
@@ -145,32 +145,52 @@ class ImprovementNN(nn.Module):
         self.softmax = nn.Softmax(dim=-1) # dim=-1 means the demention of chars for exmaple @ - 6, . - 4 -> softmax -> @ - 0.88, . - 0.12
 
     def forward(self, embedding):
-        image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) # the idea is random starting position, like in diffusion
+        #image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) 
+        # the idea is random starting position, like in diffusion
 
-        return self.softmax(self.layers((image, embedding))[0]) # [0] to get only image
+        image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) 
+        # more determination
+
+
+        return self.layers((image, embedding))[0] # [0] to get only image
 
 from torch.nn import CrossEntropyLoss
+from torch.utils.data import TensorDataset, DataLoader
 
-# training of the MLP
+# training of the model
 def train(model, X, y, lr, epochs, log=False):
     model.train()
+
+    dataset = TensorDataset(X, y)
+
+    loader = DataLoader(
+        dataset,
+        batch_size=64,
+        shuffle=True
+    )
 
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = CrossEntropyLoss()
 
     for epoch in range(1, epochs + 1):
-        optimizer.zero_grad()
+        for X_batch, y_batch in loader:
 
-        y_pred = model.forward(X).reshape(-1, WIDTH * HEIGHT * len(chars_to_analyze))
+            X_batch = X_batch.to(device)
+            y_batch = y_batch.to(device)
 
-        loss = loss_fn(y_pred, y.float())
+            optimizer.zero_grad()
 
-        loss.backward()
+            y_pred = model(X_batch).reshape(-1, len(chars_to_analyze))
+            y_true = y_batch.reshape(-1, len(chars_to_analyze)).float()
 
-        optimizer.step()
+            loss = loss_fn(y_pred, y_true)
+
+            loss.backward()
+
+            optimizer.step()
 
         if log:
-            if epoch % (epochs // 10) == 0:
+            if epoch % (epochs // 5) == 0:
                 print(f'Epoch: {epoch}')
 
 # inputs matrix (width * height, len(chars_dict)) (expected output of MLP) and returns array of strings (lines of the image)
@@ -214,6 +234,8 @@ def text2img(prompt, model):
                                                   normalize_embeddings=True,
                                                   device=device))
 
+    embeding = embeding.reshape(1, -1)
+
     img = output_to_img(model.forward(embeding), WIDTH, HEIGHT, chars_to_analyze)
 
     return img
@@ -223,7 +245,7 @@ if __name__ == '__main__':
 
     model = ImprovementNN(EMBEDING_DIM, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
 
-    train(model, X, y, 0.1, 500, log=True)
+    train(model, X, y, 0.0001, 25, log=True)
 
     print('Inference started, type your prompts')
 
