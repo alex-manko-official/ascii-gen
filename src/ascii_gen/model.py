@@ -20,7 +20,7 @@ embeding_model = SentenceTransformer(
     "intfloat/multilingual-e5-small",
     device=device,)
 
-EMBEDING_SIZE = embeding_model.encode('hello world!').shape[0]
+EMBEDING_DIM = embeding_model.encode('hello world!').shape[0]
 
 from datasets import Dataset, load_dataset
 
@@ -31,11 +31,18 @@ def import_data():
     X = embeding_model.encode(data['description'],
         convert_to_tensor=True,
         normalize_embeddings=True,)
-    print()
 
-    y = [chars_to_matrix(ascii[0]) for askii in data['ascii']]
+    X = X.clone()
 
-    return X.clone(), torch.stack(y)
+    y = [chars_to_matrix(ascii) for ascii in data['ascii_flattened']]
+    y = torch.stack(y)
+
+    X = X.cpu() # the dataset is on cpu for memory economy, it is beign transfered to GPU only by bathes in the training cycle
+    y = y.cpu()
+
+    print(f'Data imported, {X.shape[0]} objects in train')
+
+    return X, y
 
 # MLP architecture
 class TextMLP(nn.Module):
@@ -62,37 +69,134 @@ class TextMLP(nn.Module):
 
         self.softmax = nn.Softmax(dim=-1)
 
-    def forward(self, x):
-        y = self.layers(x)
+    def forward(self, embedding):
+        y = self.layers(embedding)
         y = y.reshape(-1, self.width * self.height, self.chars)
-        return self.softmax(y)
+        y = self.softmax(y)
+        return y
+
+# one block that builds the ImprovementNN
+# takes image and embedding of a prompt, gets features from the image with CNN, processes embedding with an MLP and combines the results with an MLP 
+# then adds the predicted result to the image (residual connection) so the net only needs no predict difference
+
+class ImprovementBlock(nn.Module):
+    def __init__(self, input_dim, width, height, chars):
+        super().__init__()
+
+        self.width = width
+        self.height = height
+        self.chars = chars
+
+        output_dim = width * height * chars
+
+        # processing the image
+        self.conv_layers = nn.Sequential(
+            nn.Conv2d(padding=2, kernel_size=5, in_channels=chars, out_channels=chars),
+            nn.MaxPool2d(kernel_size=2),
+            nn.Conv2d(padding=1, kernel_size=3, in_channels=chars, out_channels=chars),
+            nn.MaxPool2d(kernel_size=2),
+            nn.Flatten()
+        )
+
+        # processing the embedding of a prompt
+        self.mlp_layers = nn.Sequential(
+            nn.Linear(input_dim, 512),
+            nn.ReLU(),
+            nn.Linear(512, 1024),
+            nn.ReLU(),
+            nn.Linear(1024, 2048),
+            nn.ReLU(),
+            nn.Linear(2048, 1024),
+            nn.ReLU(),
+            nn.Linear(1024, 512),
+            nn.ReLU(),
+        )
+
+        # combining the results
+        self.final_layers = nn.Sequential(
+            nn.Linear(512 + self.width  * self.height // 16 * chars, 2048),
+            nn.Linear(2048, 4096),
+            nn.Linear(4096, output_dim)
+        )
+
+    def forward(self, image_embedding):
+        image, embedding = image_embedding
+        X = torch.concatenate((self.conv_layers(image.permute(0, 3, 2, 1)), self.mlp_layers(embedding)), dim=1)
+
+        return image + self.final_layers(X).reshape_as(image), embedding # adding result to the image is a residual connection 
+        # returning embedding is a trick to easily stack blocks on after each other
+
+# experimental improvement architecture, consists from many improvement blocks
+# the idea is, that the model slightly steers an image to the prompt
+
+class ImprovementNN(nn.Module):
+    def __init__(self, input_dim, width, height, chars):
+        super().__init__()
+
+        self.width = width
+        self.height = height
+        self.chars = chars
+
+        # improvement blocks
+        self.layers = nn.Sequential(
+            *(ImprovementBlock(input_dim, width, height, chars) for _ in range(5)) 
+        )
+
+        self.softmax = nn.Softmax(dim=-1) # dim=-1 means the demention of chars for exmaple @ - 6, . - 4 -> softmax -> @ - 0.88, . - 0.12
+
+    def forward(self, embedding):
+        #image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) 
+        # the idea is random starting position, like in diffusion
+
+        image = torch.randn(embedding.shape[0], self.width, self.height, self.chars, device=device) 
+        # more determination
+
+
+        return self.layers((image, embedding))[0] # [0] to get only image
 
 from torch.nn import CrossEntropyLoss
+from torch.utils.data import TensorDataset, DataLoader
 
-# training of the MLP
+# training of the model
 def train(model, X, y, lr, epochs, log=False):
     model.train()
+
+    dataset = TensorDataset(X, y)
+
+    loader = DataLoader(
+        dataset,
+        batch_size=64,
+        shuffle=True
+    )
 
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = CrossEntropyLoss()
 
-    for epoch in range(epochs):
-        optimizer.zero_grad()
+    for epoch in range(1, epochs + 1):
+        for X_batch, y_batch in loader:
 
-        y_pred = model.forward(X)
+            X_batch = X_batch.to(device)
+            y_batch = y_batch.to(device)
 
-        loss = loss_fn(y_pred, y)
+            optimizer.zero_grad()
 
-        loss.backward()
+            y_pred = model(X_batch).reshape(-1, len(chars_to_analyze))
+            y_true = y_batch.reshape(-1, len(chars_to_analyze)).float()
 
-        optimizer.update_weights()
+            loss = loss_fn(y_pred, y_true)
+
+            loss.backward()
+
+            optimizer.step()
 
         if log:
-            print(f'Epoch: {epoch}')
+            if epoch % (epochs // 5) == 0:
+                print(f'Epoch: {epoch}')
 
 # inputs matrix (width * height, len(chars_dict)) (expected output of MLP) and returns array of strings (lines of the image)
 def output_to_img(matrix, width, height, chars_dict):
-    chars = [chars_dict[i] for i in np.argmax(matrix, axis=1)]
+    ids = torch.as_tensor(matrix).argmax(dim=-1).flatten().tolist()
+    chars = [chars_dict[i] for i in ids]
     lines = [''.join(chars[i * width: (i + 1) * width]) for i in range(height)]
 
     return lines
@@ -125,18 +229,25 @@ def random_img(width, height, chars_dict):
 def text2img(prompt, model):
     model.eval()
 
-    embeding = embeding_model(prompt)
+    embeding = torch.tensor(embeding_model.encode(prompt,
+                                                  convert_to_tensor=True,
+                                                  normalize_embeddings=True,
+                                                  device=device))
 
-    img = output_to_img(model.forward(embeding))
+    embeding = embeding.reshape(1, -1)
+
+    img = output_to_img(model.forward(embeding), WIDTH, HEIGHT, chars_to_analyze)
 
     return img
 
 if __name__ == '__main__':
     X, y = import_data()
 
-    model = TextMLP(EMBEDING_SIZE, WIDTH, HEIGHT, len(chars_to_analyze))
+    model = ImprovementNN(EMBEDING_DIM, WIDTH, HEIGHT, len(chars_to_analyze)).to(device)
 
-    train(model, X, y, 0.01, 100)
+    train(model, X, y, 0.0001, 25, log=True)
+
+    print('Inference started, type your prompts')
 
     while True:
         prompt = input()
